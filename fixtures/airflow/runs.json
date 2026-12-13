@@ -1,0 +1,293 @@
+[
+  {
+    "run_id": "run_cust_20261025_0100",
+    "dag_id": "customer_analytics_daily",
+    "dag_name": "Customer Analytics Daily ETL",
+    "execution_date": "2026-10-25T01:00:00Z",
+    "status": "failed",
+    "duration_seconds": 142.5,
+    "has_failure": true,
+    "failure_category": "missing_column",
+    "tasks": [
+      {
+        "task_id": "extract_raw_customers",
+        "dag_id": "customer_analytics_daily",
+        "run_id": "run_cust_20261025_0100",
+        "status": "success",
+        "start_time": "2026-10-25T01:00:02Z",
+        "end_time": "2026-10-25T01:01:14Z",
+        "duration_seconds": 72.0,
+        "failure_category": null,
+        "error_type": null,
+        "error_message": null,
+        "log_file": "cust_extract.log",
+        "script_id": "extract_customers.py",
+        "target_table": "raw.stg_customers"
+      },
+      {
+        "task_id": "transform_customer_metrics",
+        "dag_id": "customer_analytics_daily",
+        "run_id": "run_cust_20261025_0100",
+        "status": "failed",
+        "start_time": "2026-10-25T01:01:15Z",
+        "end_time": "2026-10-25T01:02:25Z",
+        "duration_seconds": 70.5,
+        "failure_category": "missing_column",
+        "error_type": "KeyError",
+        "error_message": "KeyError: 'customer_id' - Expected column 'customer_id' was not present in the input DataFrame schema.",
+        "log_file": "scenario_1_missing_column.log",
+        "script_id": "transform_customers.py",
+        "target_table": "analytics.dim_customers"
+      }
+    ]
+  },
+  {
+    "run_id": "run_ord_20261025_0200",
+    "dag_id": "orders_warehouse_sync",
+    "dag_name": "Orders Warehouse Synchronization",
+    "execution_date": "2026-10-25T02:00:00Z",
+    "status": "failed",
+    "duration_seconds": 218.0,
+    "has_failure": true,
+    "failure_category": "schema_mismatch",
+    "tasks": [
+      {
+        "task_id": "fetch_cdc_orders",
+        "dag_id": "orders_warehouse_sync",
+        "run_id": "run_ord_20261025_0200",
+        "status": "success",
+        "start_time": "2026-10-25T02:00:05Z",
+        "end_time": "2026-10-25T02:02:00Z",
+        "duration_seconds": 115.0,
+        "failure_category": null,
+        "error_type": null,
+        "error_message": null,
+        "log_file": "cdc_orders.log",
+        "script_id": "fetch_cdc_orders.py",
+        "target_table": "raw.cdc_orders"
+      },
+      {
+        "task_id": "load_fact_orders",
+        "dag_id": "orders_warehouse_sync",
+        "run_id": "run_ord_20261025_0200",
+        "status": "failed",
+        "start_time": "2026-10-25T02:02:02Z",
+        "end_time": "2026-10-25T02:03:45Z",
+        "duration_seconds": 103.0,
+        "failure_category": "schema_mismatch",
+        "error_type": "SchemaMismatchError",
+        "error_message": "SchemaMismatchError: Target table 'warehouse.fact_orders' expects 12 columns, but source staging dataset provided 11 columns (missing 'tax_amount').",
+        "log_file": "scenario_2_schema_mismatch.log",
+        "script_id": "load_fact_orders.py",
+        "target_table": "warehouse.fact_orders"
+      }
+    ]
+  },
+  {
+    "run_id": "run_fx_20261025_0300",
+    "dag_id": "fx_rates_ingestion",
+    "dag_name": "Forex Rates Partner Ingestion",
+    "execution_date": "2026-10-25T03:00:00Z",
+    "status": "failed",
+    "duration_seconds": 95.0,
+    "has_failure": true,
+    "failure_category": "api_timeout",
+    "tasks": [
+      {
+        "task_id": "fetch_latest_rates",
+        "dag_id": "fx_rates_ingestion",
+        "run_id": "run_fx_20261025_0300",
+        "status": "failed",
+        "start_time": "2026-10-25T03:00:03Z",
+        "end_time": "2026-10-25T03:01:38Z",
+        "duration_seconds": 95.0,
+        "failure_category": "api_timeout",
+        "error_type": "ConnectTimeout",
+        "error_message": "requests.exceptions.ConnectTimeout: HTTPSConnectionPool(host='api.partner-fx-rates.internal', port=443): Max retries exceeded (3 attempts) with connection timeout 30s.",
+        "log_file": "scenario_3_api_timeout.log",
+        "script_id": "fetch_fx_rates.py",
+        "target_table": "stg.fx_rates_daily"
+      }
+    ]
+  },
+  {
+    "run_id": "run_inv_20261025_0400",
+    "dag_id": "inventory_snapshot_etl",
+    "dag_name": "Inventory Daily Warehouse Snapshot",
+    "execution_date": "2026-10-25T04:00:00Z",
+    "status": "failed",
+    "duration_seconds": 182.0,
+    "has_failure": true,
+    "failure_category": "invalid_data_type",
+    "tasks": [
+      {
+        "task_id": "download_inventory_csv",
+        "dag_id": "inventory_snapshot_etl",
+        "run_id": "run_inv_20261025_0400",
+        "status": "success",
+        "start_time": "2026-10-25T04:00:01Z",
+        "end_time": "2026-10-25T04:01:10Z",
+        "duration_seconds": 69.0,
+        "failure_category": null,
+        "error_type": null,
+        "error_message": null,
+        "log_file": "inv_download.log",
+        "script_id": "download_inventory.py",
+        "target_table": "raw.inventory_dump"
+      },
+      {
+        "task_id": "parse_warehouse_stock",
+        "dag_id": "inventory_snapshot_etl",
+        "run_id": "run_inv_20261025_0400",
+        "status": "failed",
+        "start_time": "2026-10-25T04:01:12Z",
+        "end_time": "2026-10-25T04:03:03Z",
+        "duration_seconds": 111.0,
+        "failure_category": "invalid_data_type",
+        "error_type": "ValueError",
+        "error_message": "ValueError: could not convert string to float: 'N/A' on line 1432 for column 'stock_quantity'",
+        "log_file": "scenario_4_invalid_data_type.log",
+        "script_id": "parse_inventory_stock.py",
+        "target_table": "warehouse.fact_inventory_snapshot"
+      }
+    ]
+  },
+  {
+    "run_id": "run_pay_20261025_0500",
+    "dag_id": "payment_transactions_stream",
+    "dag_name": "Payment Transactions Settlement Stream",
+    "execution_date": "2026-10-25T05:00:00Z",
+    "status": "failed",
+    "duration_seconds": 64.0,
+    "has_failure": true,
+    "failure_category": "duplicate_records",
+    "tasks": [
+      {
+        "task_id": "validate_transaction_uniqueness",
+        "dag_id": "payment_transactions_stream",
+        "run_id": "run_pay_20261025_0500",
+        "status": "failed",
+        "start_time": "2026-10-25T05:00:02Z",
+        "end_time": "2026-10-25T05:01:06Z",
+        "duration_seconds": 64.0,
+        "failure_category": "duplicate_records",
+        "error_type": "DataQualityConstraintViolation",
+        "error_message": "DataQualityConstraintViolation: Primary key uniqueness violated. Found 48 duplicate occurrences for key 'TXN-984210' in current settlement batch.",
+        "log_file": "scenario_5_duplicate_records.log",
+        "script_id": "validate_settlement_batch.py",
+        "target_table": "finance.settled_transactions"
+      }
+    ]
+  },
+  {
+    "run_id": "run_feat_20261025_0600",
+    "dag_id": "ml_feature_store_refresh",
+    "dag_name": "ML User Embedding Feature Store Refresh",
+    "execution_date": "2026-10-25T06:00:00Z",
+    "status": "failed",
+    "duration_seconds": 312.0,
+    "has_failure": true,
+    "failure_category": "unknown_failure",
+    "tasks": [
+      {
+        "task_id": "fetch_user_interactions",
+        "dag_id": "ml_feature_store_refresh",
+        "run_id": "run_feat_20261025_0600",
+        "status": "success",
+        "start_time": "2026-10-25T06:00:02Z",
+        "end_time": "2026-10-25T06:02:40Z",
+        "duration_seconds": 158.0,
+        "failure_category": null,
+        "error_type": null,
+        "error_message": null,
+        "log_file": "feat_fetch.log",
+        "script_id": "fetch_interactions.py",
+        "target_table": "features.user_events"
+      },
+      {
+        "task_id": "build_user_embeddings",
+        "dag_id": "ml_feature_store_refresh",
+        "run_id": "run_feat_20261025_0600",
+        "status": "failed",
+        "start_time": "2026-10-25T06:02:42Z",
+        "end_time": "2026-10-25T06:05:14Z",
+        "duration_seconds": 152.0,
+        "failure_category": "unknown_failure",
+        "error_type": "RuntimeError",
+        "error_message": "RuntimeError: Worker process terminated unexpectedly (exit code 137). Log stream truncated abruptly.",
+        "log_file": "scenario_6_unknown_failure.log",
+        "script_id": "build_embeddings.py",
+        "target_table": "features.user_embedding_vectors"
+      }
+    ]
+  },
+  {
+    "run_id": "run_succ_20261025_0700",
+    "dag_id": "marketing_campaign_attribution",
+    "dag_name": "Marketing Campaign Attribution",
+    "execution_date": "2026-10-25T07:00:00Z",
+    "status": "success",
+    "duration_seconds": 240.0,
+    "has_failure": false,
+    "failure_category": null,
+    "tasks": [
+      {
+        "task_id": "aggregate_clicks",
+        "dag_id": "marketing_campaign_attribution",
+        "run_id": "run_succ_20261025_0700",
+        "status": "success",
+        "start_time": "2026-10-25T07:00:01Z",
+        "end_time": "2026-10-25T07:02:00Z",
+        "duration_seconds": 119.0,
+        "failure_category": null,
+        "error_type": null,
+        "error_message": null,
+        "log_file": "clicks.log",
+        "script_id": "aggregate_clicks.py",
+        "target_table": "analytics.campaign_clicks"
+      },
+      {
+        "task_id": "compute_roi",
+        "dag_id": "marketing_campaign_attribution",
+        "run_id": "run_succ_20261025_0700",
+        "status": "success",
+        "start_time": "2026-10-25T07:02:02Z",
+        "end_time": "2026-10-25T07:04:00Z",
+        "duration_seconds": 118.0,
+        "failure_category": null,
+        "error_type": null,
+        "error_message": null,
+        "log_file": "roi.log",
+        "script_id": "compute_roi.py",
+        "target_table": "analytics.campaign_roi"
+      }
+    ]
+  },
+  {
+    "run_id": "run_succ_20261025_0800",
+    "dag_id": "product_catalog_indexing",
+    "dag_name": "Product Catalog Search Indexing",
+    "execution_date": "2026-10-25T08:00:00Z",
+    "status": "success",
+    "duration_seconds": 195.0,
+    "has_failure": false,
+    "failure_category": null,
+    "tasks": [
+      {
+        "task_id": "extract_products",
+        "dag_id": "product_catalog_indexing",
+        "run_id": "run_succ_20261025_0800",
+        "status": "success",
+        "start_time": "2026-10-25T08:00:02Z",
+        "end_time": "2026-10-25T08:03:17Z",
+        "duration_seconds": 195.0,
+        "failure_category": null,
+        "error_type": null,
+        "error_message": null,
+        "log_file": "products.log",
+        "script_id": "extract_products.py",
+        "target_table": "search.products_index"
+      }
+    ]
+  }
+]

@@ -1,0 +1,26 @@
+[
+  {
+    "incident_id": "INC-2026-0881",
+    "dag_id": "customer_analytics_daily",
+    "failure_category": "missing_column",
+    "summary": "Customer staging table column renamed from customer_id to cust_uuid in upstream batch.",
+    "resolution": "Updated transform_customers.py mapping dictionary to alias cust_uuid as customer_id.",
+    "resolved_at": "2026-09-14T10:30:00Z"
+  },
+  {
+    "incident_id": "INC-2026-0712",
+    "dag_id": "fx_rates_ingestion",
+    "failure_category": "api_timeout",
+    "summary": "Partner FX Gateway experiencing intermittent DNS latency spikes during market close.",
+    "resolution": "Increased HTTP timeout from 10s to 30s and configured exponential backoff retry.",
+    "resolved_at": "2026-08-02T16:15:00Z"
+  },
+  {
+    "incident_id": "INC-2026-0643",
+    "dag_id": "payment_transactions_stream",
+    "failure_category": "duplicate_records",
+    "summary": "Kafka consumer re-queued uncommitted partition offset causing duplicate transaction stream ingestion.",
+    "resolution": "Added deduplication filter based on transaction_id + settlement_timestamp before insertion.",
+    "resolved_at": "2026-07-19T09:45:00Z"
+  }
+]

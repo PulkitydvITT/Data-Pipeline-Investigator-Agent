@@ -1,0 +1,44 @@
+{
+  "scenario": "schema_mismatch",
+  "dag_id": "orders_warehouse_sync",
+  "task_id": "load_fact_orders",
+  "source_schema": {
+    "table_name": "raw.cdc_orders",
+    "column_count": 11,
+    "columns": [
+      {"name": "order_id", "data_type": "BIGINT", "nullable": false},
+      {"name": "order_date", "data_type": "TIMESTAMP", "nullable": false},
+      {"name": "customer_id", "data_type": "VARCHAR(64)", "nullable": false},
+      {"name": "store_id", "data_type": "INTEGER", "nullable": false},
+      {"name": "currency", "data_type": "VARCHAR(3)", "nullable": false},
+      {"name": "gross_amount", "data_type": "NUMERIC(12,2)", "nullable": false},
+      {"name": "discount_amount", "data_type": "NUMERIC(12,2)", "nullable": true},
+      {"name": "net_amount", "data_type": "NUMERIC(12,2)", "nullable": false},
+      {"name": "payment_status", "data_type": "VARCHAR(32)", "nullable": false},
+      {"name": "shipping_address", "data_type": "TEXT", "nullable": true},
+      {"name": "updated_at", "data_type": "TIMESTAMP", "nullable": false}
+    ]
+  },
+  "target_schema": {
+    "table_name": "warehouse.fact_orders",
+    "column_count": 12,
+    "columns": [
+      {"name": "order_id", "data_type": "BIGINT", "nullable": false},
+      {"name": "order_date", "data_type": "TIMESTAMP", "nullable": false},
+      {"name": "customer_id", "data_type": "VARCHAR(64)", "nullable": false},
+      {"name": "store_id", "data_type": "INTEGER", "nullable": false},
+      {"name": "currency", "data_type": "VARCHAR(3)", "nullable": false},
+      {"name": "gross_amount", "data_type": "NUMERIC(12,2)", "nullable": false},
+      {"name": "discount_amount", "data_type": "NUMERIC(12,2)", "nullable": true},
+      {"name": "net_amount", "data_type": "NUMERIC(12,2)", "nullable": false},
+      {"name": "tax_amount", "data_type": "NUMERIC(12,2)", "nullable": true},
+      {"name": "payment_status", "data_type": "VARCHAR(32)", "nullable": false},
+      {"name": "shipping_address", "data_type": "TEXT", "nullable": true},
+      {"name": "updated_at", "data_type": "TIMESTAMP", "nullable": false}
+    ]
+  },
+  "difference": {
+    "missing_in_source": ["tax_amount"],
+    "missing_in_target": []
+  }
+}

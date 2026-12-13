@@ -1,0 +1,50 @@
+{
+  "scenario_1": {
+    "dag_id": "customer_analytics_daily",
+    "task_id": "transform_customer_metrics",
+    "expected_category": "missing_column",
+    "expected_root_cause": "The input DataFrame from raw.stg_customers was missing the expected 'customer_id' column because upstream ingestion renamed it to 'cust_uuid'.",
+    "must_mention": ["customer_id", "cust_uuid", "KeyError"],
+    "expected_confidence": "high"
+  },
+  "scenario_2": {
+    "dag_id": "orders_warehouse_sync",
+    "task_id": "load_fact_orders",
+    "expected_category": "schema_mismatch",
+    "expected_root_cause": "Column count and schema discrepancy: warehouse.fact_orders expects 12 columns, but raw.cdc_orders only provides 11 (missing 'tax_amount').",
+    "must_mention": ["tax_amount", "12 columns", "11 columns", "SchemaMismatchError"],
+    "expected_confidence": "high"
+  },
+  "scenario_3": {
+    "dag_id": "fx_rates_ingestion",
+    "task_id": "fetch_latest_rates",
+    "expected_category": "api_timeout",
+    "expected_root_cause": "HTTP ConnectTimeout to upstream API partner endpoint (api.partner-fx-rates.internal) after 3 retries (30s timeout). Note: does not prove server is down; could be network latency or DNS.",
+    "must_mention": ["ConnectTimeout", "api.partner-fx-rates.internal", "30s"],
+    "expected_confidence": "medium"
+  },
+  "scenario_4": {
+    "dag_id": "inventory_snapshot_etl",
+    "task_id": "parse_warehouse_stock",
+    "expected_category": "invalid_data_type",
+    "expected_root_cause": "Type conversion failure: row 1432 for sku 'SKU-499120' contains string literal 'N/A' which cannot be cast to float for 'stock_quantity'.",
+    "must_mention": ["ValueError", "N/A", "float", "stock_quantity", "SKU-499120"],
+    "expected_confidence": "high"
+  },
+  "scenario_5": {
+    "dag_id": "payment_transactions_stream",
+    "task_id": "validate_transaction_uniqueness",
+    "expected_category": "duplicate_records",
+    "expected_root_cause": "Primary key uniqueness violated: transaction key 'TXN-984210' appeared 48 duplicate times in the current settlement batch.",
+    "must_mention": ["TXN-984210", "uniqueness", "duplicate"],
+    "expected_confidence": "high"
+  },
+  "scenario_6": {
+    "dag_id": "ml_feature_store_refresh",
+    "task_id": "build_user_embeddings",
+    "expected_category": "unknown_failure",
+    "expected_root_cause": "Insufficient evidence: Worker process was killed abruptly with exit code 137 (indicative of Out Of Memory / SIGKILL) without full stack trace. Definite root cause cannot be established without OS dmesg or container resource metrics.",
+    "must_mention": ["insufficient evidence", "exit code 137", "missing"],
+    "expected_confidence": "insufficient_evidence"
+  }
+}
