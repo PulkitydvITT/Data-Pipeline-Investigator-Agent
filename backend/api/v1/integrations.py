@@ -1,11 +1,13 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
+from backend.auth.dependencies import get_current_user
+from backend.auth.models import UserPublic
 from backend.config import settings
 
 router = APIRouter(tags=["Integrations"])
 
 
 @router.get("/integrations/status")
-def get_integrations_status():
+def get_integrations_status(current_user: UserPublic = Depends(get_current_user)):
     has_gemini = bool(settings.gemini_api_key.strip())
     has_claude = bool(settings.anthropic_api_key.strip())
 

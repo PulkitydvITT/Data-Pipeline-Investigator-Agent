@@ -2,6 +2,9 @@
 .env
 *.local
 
+# Runtime local data (auto-generated on startup)
+data/
+
 # Python
 .venv/
 __pycache__/

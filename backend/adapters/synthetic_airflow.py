@@ -6,6 +6,18 @@ from backend.schemas.run import PipelineRun, TaskInstance
 from .base import AirflowAdapterBase, CodeRepoAdapterBase, IncidentKnowledgeAdapterBase
 
 
+def _resolve_confined_path(base_dir: Path, relative_path: str, error_message: str) -> Path:
+    """Rejects path traversal and returns a resolved path guaranteed to stay inside base_dir."""
+    if not relative_path or ".." in relative_path or relative_path.startswith(("/", "\\")) or "\\" in relative_path:
+        raise PermissionError(error_message)
+
+    root = base_dir.resolve()
+    target = (root / relative_path).resolve()
+    if not target.is_relative_to(root):
+        raise PermissionError(error_message)
+    return target
+
+
 class SyntheticAirflowAdapter(AirflowAdapterBase):
     """Adapter reading synthetic Airflow data from local fixtures."""
 
@@ -72,10 +84,11 @@ class SyntheticAirflowAdapter(AirflowAdapterBase):
         if not log_file_name:
             return "No log file specified for this task."
 
-        # Safety check: enforce confinement inside self.logs_dir
-        target_path = (self.logs_dir / log_file_name).resolve()
-        if not str(target_path).startswith(str(self.logs_dir.resolve())):
-            raise PermissionError("Access outside fixtures directory is strictly prohibited.")
+        target_path = _resolve_confined_path(
+            self.logs_dir,
+            log_file_name,
+            "Access outside fixtures directory is strictly prohibited.",
+        )
 
         if not target_path.exists():
             return f"Log file '{log_file_name}' does not exist on disk."
@@ -92,14 +105,14 @@ class SyntheticCodeRepoAdapter(CodeRepoAdapterBase):
         self.code_dir = self.fixtures_dir / "source_code"
 
     def get_source_code(self, script_id: str) -> str:
-        # Prevent path traversal
-        clean_name = Path(script_id).name
-        target_path = (self.code_dir / clean_name).resolve()
-        if not str(target_path).startswith(str(self.code_dir.resolve())):
-            raise PermissionError("Access outside source code directory is prohibited.")
+        target_path = _resolve_confined_path(
+            self.code_dir,
+            script_id,
+            "Access outside source code directory is prohibited.",
+        )
 
         if not target_path.exists():
-            raise FileNotFoundError(f"Source script '{clean_name}' not found.")
+            raise FileNotFoundError(f"Source script '{script_id}' not found.")
 
         with open(target_path, "r", encoding="utf-8") as f:
             return f.read()

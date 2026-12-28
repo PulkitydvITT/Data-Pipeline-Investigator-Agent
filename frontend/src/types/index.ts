@@ -1,3 +1,49 @@
+export type UserRole = 'ENGINEER' | 'LEAD' | 'ADMIN';
+
+export interface UserPublic {
+  user_id: string;
+  username: string;
+  email: string;
+  role: UserRole;
+  is_active: boolean;
+  created_at: string;
+}
+
+export interface AuthResponse {
+  access_token: string;
+  token_type: string;
+  expires_in: number;
+  user: UserPublic;
+}
+
+export interface CommentRecord {
+  comment_id: string;
+  author: string;
+  role: string;
+  comment: string;
+  created_at: string;
+}
+
+export interface AuditLogEntry {
+  event_id: string;
+  timestamp: string;
+  actor: string;
+  role: string;
+  action: string;
+  target?: string;
+  details?: string;
+}
+
+export interface RunbookEntry {
+  incident_id: string;
+  dag_id: string;
+  failure_category: string;
+  summary: string;
+  resolution: string;
+  resolved_at: string;
+  promoted_by?: string;
+}
+
 export type TaskStatus = 'success' | 'failed' | 'running' | 'upstream_failed' | 'queued';
 
 export type FailureCategory =
@@ -60,6 +106,8 @@ export interface RecentInvestigationSummary {
   confidence?: string;
   root_cause_confidence?: string;
   concise_summary?: string;
+  remediation_approval_status?: string;
+  lifecycle_status?: string;
 }
 
 export interface DashboardStats {
@@ -129,6 +177,8 @@ export interface InvestigationReport {
   remediation_approved_by?: string;
   remediation_approved_at?: string;
   remediation_notes?: string;
+  lifecycle_status?: 'open' | 'investigated' | 'resolved' | 'escalated';
+  comments?: CommentRecord[];
 }
 
 export interface IntegrationItem {

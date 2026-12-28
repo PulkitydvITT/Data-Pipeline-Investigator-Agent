@@ -33,22 +33,28 @@ export const InvestigationWorkspacePage: React.FC<InvestigationWorkspacePageProp
   const failedTask =
     selectedRun?.tasks.find((t) => (selectedTaskId ? t.task_id === selectedTaskId : t.status === 'failed')) ||
     selectedRun?.tasks[0];
+  const runId = selectedRun?.run_id;
+  const taskId = failedTask?.task_id;
+  const scriptId = failedTask?.script_id;
 
   useEffect(() => {
-    if (selectedRun && failedTask) {
-      setLoadingContent(true);
-      Promise.all([
-        fetchTaskLogs(selectedRun.run_id, failedTask.task_id).catch(() => ({ log_content: 'No log output available.' })),
-        failedTask.script_id
-          ? fetchSourceCode(failedTask.script_id).catch(() => ({ source_code: '# Source code unavailable.' }))
-          : Promise.resolve({ source_code: '# No script identifier mapped.' }),
-      ]).then(([logsRes, codeRes]) => {
-        setLogs(logsRes.log_content);
-        setSourceCode(codeRes.source_code);
-        setLoadingContent(false);
-      });
-    }
-  }, [selectedRun, failedTask?.task_id]);
+    if (!runId || !taskId) return;
+    let active = true;
+    Promise.all([
+      fetchTaskLogs(runId, taskId).catch(() => ({ log_content: 'No log output available.' })),
+      scriptId
+        ? fetchSourceCode(scriptId).catch(() => ({ source_code: '# Source code unavailable.' }))
+        : Promise.resolve({ source_code: '# No script identifier mapped.' }),
+    ]).then(([logsRes, codeRes]) => {
+      if (!active) return;
+      setLogs(logsRes.log_content);
+      setSourceCode(codeRes.source_code);
+      setLoadingContent(false);
+    });
+    return () => {
+      active = false;
+    };
+  }, [runId, taskId, scriptId]);
 
   const handleStartInvestigation = async () => {
     if (!selectedRun || !failedTask) return;
@@ -88,7 +94,6 @@ export const InvestigationWorkspacePage: React.FC<InvestigationWorkspacePageProp
 
   return (
     <div className="space-y-6">
-      {/* Top Bar with Run Info & Action Button */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-5 rounded-xl bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-800 shadow-xs">
         <div className="space-y-1">
           <div className="flex items-center space-x-2">
@@ -112,7 +117,6 @@ export const InvestigationWorkspacePage: React.FC<InvestigationWorkspacePageProp
           </div>
         </div>
 
-        {/* Investigate Failure Button */}
         <div className="flex flex-col items-end space-y-1">
           <button
             onClick={handleStartInvestigation}
@@ -146,7 +150,6 @@ export const InvestigationWorkspacePage: React.FC<InvestigationWorkspacePageProp
         </div>
       )}
 
-      {/* Tabs: Logs vs Source Code */}
       <div className="rounded-xl bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden">
         <div className="flex border-b border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-900/50 px-4">
           <button
@@ -175,7 +178,6 @@ export const InvestigationWorkspacePage: React.FC<InvestigationWorkspacePageProp
           </button>
         </div>
 
-        {/* Tab Content Viewer */}
         <div className="p-4">
           {loadingContent ? (
             <div className="py-16 flex flex-col items-center justify-center space-y-2 text-slate-400">

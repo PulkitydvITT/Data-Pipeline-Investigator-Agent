@@ -11,90 +11,65 @@ import {
   Activity,
   Users,
   ShieldCheck,
+  MessageSquare,
+  BookMarked,
+  Send,
+  Lock,
+  AlertTriangle,
 } from 'lucide-react';
-import type { PipelineRun, InvestigationReport } from '../types';
-import { submitRemediationDecision } from '../services/api';
+import type { PipelineRun, InvestigationReport, UserPublic } from '../types';
+import {
+  submitRemediationDecision,
+  addInvestigationComment,
+  updateIncidentLifecycleStatus,
+  saveToRunbooks,
+} from '../services/api';
+import { downloadTextFile, formatReportAsMarkdown } from '../utils/reportExport';
 
 interface InvestigationReportPageProps {
   selectedRun: PipelineRun | null;
   report: InvestigationReport | null;
+  currentUser: UserPublic | null;
   onBack: () => void;
 }
 
 export const InvestigationReportPage: React.FC<InvestigationReportPageProps> = ({
   selectedRun,
   report: incomingReport,
+  currentUser,
   onBack,
 }) => {
   const [copied, setCopied] = useState(false);
   const [approvalLoading, setApprovalLoading] = useState(false);
+  const [reviewNotes, setReviewNotes] = useState('');
+  const [commentText, setCommentText] = useState('');
+  const [commentLoading, setCommentLoading] = useState(false);
+  const [runbookSaved, setRunbookSaved] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [report, setReport] = useState<InvestigationReport | null>(incomingReport);
 
-  // Fallback default report if opened directly without a new investigation
-  const initialReport: InvestigationReport = incomingReport || {
-    investigation_id: 'INV-20261025-01',
-    environment: 'SYNTHETIC / DEMO',
-    status: 'completed',
-    created_at: new Date().toISOString(),
-    dag_id: selectedRun?.dag_id || 'customer_analytics_daily',
-    run_id: selectedRun?.run_id || 'run_cust_20261025_0100',
-    task_id: selectedRun?.tasks.find((t) => t.status === 'failed')?.task_id || 'transform_customer_metrics',
-    failure_timestamp: '2026-10-25T01:02:25Z',
-    concise_summary:
-      "Task failed due to KeyError: 'customer_id' during pandas DataFrame aggregation. Upstream staging schema renamed column to 'cust_uuid'.",
-    observed_errors: [
-      "KeyError: 'customer_id'",
-      "KeyError: Expected column 'customer_id' was not present in the input DataFrame schema. Found columns: ['cust_uuid', 'first_name', 'last_name', 'email', 'signup_date', 'total_transactions']",
-    ],
-    confirmed_findings: [
-      "Input DataFrame loaded from raw.stg_customers contains 'cust_uuid' instead of 'customer_id'.",
-      'Transform script explicitly references df.groupby("customer_id") on line 42.',
-      'Schema evolution in upstream extraction task omitted backward compatibility alias.',
-    ],
-    likely_root_cause:
-      "Schema discrepancy between raw extraction and transformation stages: the primary customer identifier was modified to 'cust_uuid' without updating the downstream aggregation query.",
-    root_cause_confidence: 'high',
-    confidence_explanation:
-      'High confidence: Log traceback explicitly enumerates the existing schema columns and confirms customer_id is absent while cust_uuid is present.',
-    evidence: [
-      {
-        source: 'log_traceback',
-        excerpt: "KeyError: 'customer_id' at pandas/core/groupby/grouper.py line 888",
-        file_reference: 'transform_customers.py',
-        line_number: 42,
-        importance: 'Pinpoints exact code location failing to find column.',
-      },
-      {
-        source: 'source_code',
-        excerpt: 'grouped_df = df.groupby("customer_id").agg({"total_transactions": "sum"})',
-        file_reference: 'transform_customers.py',
-        line_number: 42,
-        importance: 'Confirms hard dependency on customer_id field name.',
-      },
-    ],
-    alternative_hypotheses: ["Upstream extraction script dropped column accidentally"],
-    recommended_checks: ["Verify upstream schema contract"],
-    suggested_fix:
-      "Update transform_customers.py to rename 'cust_uuid' to 'customer_id' upon reading, or update the groupby statement to use 'cust_uuid'.",
-    verification_steps: [
-      'Run dry-run unit test on transform_customers.py with synthetic input batch.',
-      'Verify raw.stg_customers catalog definition for future schema migrations.',
-    ],
-    missing_information: [],
-    limitations: ["Investigation performed in synthetic development prototype mode."],
-    tools_used: [
-      { tool_name: "fetch_telemetry", arguments: {}, timestamp: new Date().toISOString(), success: true, summary: "Retrieved task execution logs" },
-      { tool_name: "parse_task_log", arguments: {}, timestamp: new Date().toISOString(), success: true, summary: "Identified KeyError" },
-      { tool_name: "fetch_source_code", arguments: {}, timestamp: new Date().toISOString(), success: true, summary: "Extracted line 42 snippet" },
-    ],
-    agent_traces: [
-      { agent_role: "TriageAgent", agent_name: "Triage & Log Specialist", action: "extract_and_parse_telemetry", verdict: "TRIAGE_COMPLETE", timestamp: new Date().toISOString(), summary: "Extracted task telemetry and identified KeyError: 'customer_id'." },
-      { agent_role: "CodeSchemaAuditorAgent", agent_name: "Source & Schema Auditor", action: "audit_source_schema_and_precedents", verdict: "AUDIT_COMPLETE", timestamp: new Date().toISOString(), summary: "Audited transform_customers.py line 42 and matched schema evolution in staging table." },
-      { agent_role: "ReviewerCriticAgent", agent_name: "Evidence & Confidence Critic", action: "critique_and_validate", verdict: "APPROVED", timestamp: new Date().toISOString(), summary: "Corroborated traceback with source code and catalog schema. High confidence approved." }
-    ],
-    remediation_approval_status: 'pending'
-  };
+  const canApproveOrPromote = currentUser?.role === 'LEAD' || currentUser?.role === 'ADMIN';
 
-  const [report, setReport] = useState<InvestigationReport>(initialReport);
+  if (!report) {
+    return (
+      <div className="p-12 text-center space-y-4">
+        <FileText className="w-10 h-10 text-slate-400 mx-auto" />
+        <h3 className="text-base font-semibold text-slate-900 dark:text-white">
+          No Investigation Report Selected
+        </h3>
+        <p className="text-xs text-slate-500 max-w-sm mx-auto">
+          Run a new AI investigation from the Investigation Workspace or open a past report from Incident History.
+        </p>
+        <button
+          onClick={onBack}
+          className="inline-flex items-center space-x-1.5 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs shadow-xs cursor-pointer"
+        >
+          <ArrowLeft className="w-3.5 h-3.5" />
+          <span>Back to Workspace</span>
+        </button>
+      </div>
+    );
+  }
 
   const handleCopy = () => {
     navigator.clipboard.writeText(JSON.stringify(report, null, 2));
@@ -104,104 +79,112 @@ export const InvestigationReportPage: React.FC<InvestigationReportPageProps> = (
 
   const handleRemediationAction = async (decision: 'approved' | 'rejected') => {
     setApprovalLoading(true);
+    setActionError(null);
+    const notesToSave =
+      reviewNotes.trim() ||
+      (decision === 'approved'
+        ? 'Operational sign-off granted for automated fix deployment.'
+        : 'Rejected remediation: Requested manual senior review.');
     try {
       const res = await submitRemediationDecision(
         report.investigation_id,
         decision,
-        'Lead Data Platform Engineer',
-        decision === 'approved' ? 'Operational sign-off granted for automated fix deployment.' : 'Rejected remediation: Requested manual senior review.'
+        currentUser?.username,
+        notesToSave
       );
-      setReport((prev) => ({
-        ...prev,
-        remediation_approval_status: res.remediation_approval_status as 'approved' | 'rejected',
-        remediation_approved_by: 'Lead Data Platform Engineer',
-        remediation_approved_at: new Date().toISOString(),
-      }));
-    } catch (err) {
-      console.error('Failed to submit remediation decision:', err);
+      setReport((prev) =>
+        prev
+          ? {
+              ...prev,
+              remediation_approval_status: res.remediation_approval_status as 'approved' | 'rejected',
+              remediation_approved_by: res.remediation_approved_by || currentUser?.username,
+              remediation_approved_at: res.remediation_approved_at || new Date().toISOString(),
+              remediation_notes: notesToSave,
+            }
+          : prev
+      );
+      setReviewNotes('');
+    } catch (err: any) {
+      setActionError(err?.message || 'Failed to submit remediation decision.');
     } finally {
       setApprovalLoading(false);
     }
   };
 
+  const handleLifecycleChange = async (nextStatus: 'resolved' | 'escalated') => {
+    setActionError(null);
+    try {
+      await updateIncidentLifecycleStatus(
+        report.investigation_id,
+        nextStatus,
+        reviewNotes.trim() || undefined
+      );
+      setReport((prev) => (prev ? { ...prev, lifecycle_status: nextStatus } : prev));
+      setReviewNotes('');
+    } catch (err: any) {
+      setActionError(err?.message || 'Failed to update lifecycle status.');
+    }
+  };
+
+  const handleSaveRunbook = async () => {
+    setActionError(null);
+    try {
+      await saveToRunbooks({
+        dag_id: report.dag_id,
+        failure_category: selectedRun?.failure_category || 'general_failure',
+        summary: report.concise_summary,
+        resolution: report.suggested_fix || report.likely_root_cause,
+      });
+      setRunbookSaved(true);
+    } catch (err: any) {
+      setActionError(err?.message || 'Failed to save runbook.');
+    }
+  };
+
+  const handlePostComment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!commentText.trim()) return;
+    setCommentLoading(true);
+    setActionError(null);
+    try {
+      const created = await addInvestigationComment(report.investigation_id, commentText.trim());
+      setReport((prev) =>
+        prev
+          ? {
+              ...prev,
+              comments: [...(prev.comments || []), created],
+            }
+          : prev
+      );
+      setCommentText('');
+    } catch (err: any) {
+      setActionError(err?.message || 'Failed to add comment.');
+    } finally {
+      setCommentLoading(false);
+    }
+  };
+
   const handleDownload = () => {
-    const blob = new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${report.investigation_id}_report.json`;
-    a.click();
+    downloadTextFile(
+      JSON.stringify(report, null, 2),
+      `${report.investigation_id}_report.json`,
+      'application/json'
+    );
   };
 
   const handleDownloadMarkdown = () => {
-    const md = [
-      `# Incident Investigation Report: ${report.investigation_id}`,
-      ``,
-      `**Environment:** ${report.environment}  `,
-      `**Status:** ${report.status.toUpperCase()}  `,
-      `**DAG ID:** \`${report.dag_id}\`  `,
-      `**Run ID:** \`${report.run_id}\`  `,
-      `**Task ID:** \`${report.task_id}\`  `,
-      `**Failure Timestamp:** ${report.failure_timestamp}  `,
-      `**Investigation Generated:** ${new Date(report.created_at).toLocaleString()}  `,
-      `**Human Sign-Off Status:** \`${(report.remediation_approval_status || 'PENDING').toUpperCase()}\`  `,
-      report.remediation_approved_by ? `**Approved By:** ${report.remediation_approved_by} (${report.remediation_approved_at || ''})  ` : '',
-      ``,
-      `---`,
-      ``,
-      `## 1. Executive Summary`,
-      report.concise_summary,
-      ``,
-      `## 2. Multi-Agent Collaborative Diagnostic Docket (Week 10 Architecture)`,
-      ...(report.agent_traces?.map(
-        (tr) => `- **[${tr.agent_role}] ${tr.agent_name}:** ${tr.summary} *(Verdict: ${tr.verdict || 'OK'})*`
-      ) || ['- Standard sequential diagnostic trace recorded.']),
-      ``,
-      `## 3. Diagnosed Root Cause`,
-      `**Diagnosis:** ${report.likely_root_cause}  `,
-      `**Confidence:** \`${report.root_cause_confidence.toUpperCase()}\`  `,
-      `**Confidence Explanation:** ${report.confidence_explanation}`,
-      ``,
-      `## 4. Confirmed Findings`,
-      ...(report.confirmed_findings?.map((f) => `- ${f}`) || ['- No confirmed findings recorded.']),
-      ``,
-      `## 5. Suggested Fix & Remediation Plan`,
-      report.suggested_fix,
-      ``,
-      `### Recommended Verification Steps`,
-      ...(report.verification_steps?.map((s) => `- [ ] ${s}`) || ['- [ ] Run test verification.']),
-      ``,
-      `## 6. Supporting Diagnostic Evidence`,
-      ...(report.evidence?.map(
-        (e) => `### [${e.source}] ${e.file_reference || ''} ${e.line_number ? `Line ${e.line_number}` : ''}\n> ${e.excerpt}\n*Significance:* ${e.importance}\n`
-      ) || ['No raw evidence attached.']),
-      ``,
-      `## 7. Alternative Hypotheses Considered`,
-      ...(report.alternative_hypotheses?.map((h) => `- ${h}`) || ['- None']),
-      ``,
-      `## 8. Missing Telemetry & Limitations`,
-      ...(report.missing_information?.length
-        ? report.missing_information.map((m) => `- Missing: ${m}`)
-        : ['- No missing telemetry detected.']),
-      ``,
-      `---`,
-      `*Report generated by LangGraph Multi-Agent Pipeline Investigator (TriageAgent + CodeSchemaAuditorAgent + ReviewerCriticAgent).*`
-    ].filter(Boolean).join('\n');
-
-    const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${report.investigation_id}_report.md`;
-    a.click();
+    downloadTextFile(
+      formatReportAsMarkdown(report),
+      `${report.investigation_id}_report.md`,
+      'text/markdown;charset=utf-8'
+    );
   };
 
   return (
     <div className="space-y-6 max-w-5xl">
-      {/* Header with Export Controls */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 rounded-xl bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-800 shadow-xs">
         <div className="space-y-1">
-          <div className="flex items-center space-x-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               onClick={onBack}
               className="p-1 rounded text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
@@ -215,19 +198,21 @@ export const InvestigationReportPage: React.FC<InvestigationReportPageProps> = (
               <Users className="w-3 h-3" />
               <span>Multi-Agent Governed</span>
             </span>
+            <span className="text-[11px] font-bold uppercase px-2 py-0.5 rounded bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-200">
+              {report.lifecycle_status || 'INVESTIGATED'}
+            </span>
             <h2 className="text-lg font-bold text-slate-900 dark:text-white">
               Investigation Report
             </h2>
           </div>
-          <div className="text-xs text-slate-500 flex items-center space-x-4">
+          <div className="text-xs text-slate-500 flex flex-wrap items-center gap-4">
             <span>DAG: <strong className="text-slate-700 dark:text-slate-300">{report.dag_id}</strong></span>
             <span>Task: <strong className="text-slate-700 dark:text-slate-300">{report.task_id}</strong></span>
             <span>Environment: <strong>{report.environment}</strong></span>
           </div>
         </div>
 
-        {/* Copy and Download Buttons */}
-        <div className="flex items-center space-x-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={handleCopy}
             className="inline-flex items-center space-x-1.5 px-3 py-2 text-xs font-medium rounded-lg bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 shadow-xs cursor-pointer"
@@ -252,60 +237,123 @@ export const InvestigationReportPage: React.FC<InvestigationReportPageProps> = (
         </div>
       </div>
 
-      {/* Human-in-the-Loop Operational Sign-Off Action Bar (Week 11) */}
-      <div className="p-4 rounded-xl bg-gradient-to-r from-slate-50 to-indigo-50/30 dark:from-slate-800/80 dark:to-indigo-950/20 border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center space-x-3">
-          <div className="p-2 rounded-lg bg-indigo-100 dark:bg-indigo-950/70 text-indigo-600 dark:text-indigo-400">
-            <ShieldCheck className="w-5 h-5" />
-          </div>
-          <div>
-            <div className="flex items-center space-x-2">
-              <span className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">
-                Human-in-the-Loop Operational Gate:
-              </span>
-              <span className={`px-2 py-0.5 rounded text-[11px] font-bold uppercase ${
-                report.remediation_approval_status === 'approved'
-                  ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300'
-                  : report.remediation_approval_status === 'rejected'
-                  ? 'bg-red-100 text-red-800 dark:bg-red-950/80 dark:text-red-300'
-                  : 'bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300'
-              }`}>
-                {report.remediation_approval_status || 'PENDING APPROVAL'}
-              </span>
+      {actionError && (
+        <div className="p-3 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs text-rose-700 dark:text-rose-300">
+          {actionError}
+        </div>
+      )}
+
+      <div className="p-4 rounded-xl bg-gradient-to-r from-slate-50 to-indigo-50/30 dark:from-slate-800/80 dark:to-indigo-950/20 border border-slate-200 dark:border-slate-800 shadow-xs space-y-3">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="flex items-center space-x-3">
+            <div className="p-2 rounded-lg bg-indigo-100 dark:bg-indigo-950/70 text-indigo-600 dark:text-indigo-400">
+              <ShieldCheck className="w-5 h-5" />
             </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              {report.remediation_approval_status === 'approved'
-                ? `Remediation approved by ${report.remediation_approved_by || 'Data Platform Lead'}. Operational sign-off granted.`
-                : report.remediation_approval_status === 'rejected'
-                ? 'Remediation plan rejected. Additional manual engineering inspection requested.'
-                : 'Review the diagnosed cause and proposed fix below before approving automated pipeline remediation.'}
-            </p>
+            <div>
+              <div className="flex items-center space-x-2">
+                <span className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">
+                  Human-in-the-Loop Operational Gate:
+                </span>
+                <span
+                  className={`px-2 py-0.5 rounded text-[11px] font-bold uppercase ${
+                    report.remediation_approval_status === 'approved'
+                      ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300'
+                      : report.remediation_approval_status === 'rejected'
+                      ? 'bg-red-100 text-red-800 dark:bg-red-950/80 dark:text-red-300'
+                      : 'bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300'
+                  }`}
+                >
+                  {report.remediation_approval_status || 'PENDING APPROVAL'}
+                </span>
+              </div>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                {report.remediation_approval_status === 'approved'
+                  ? `Remediation approved by ${report.remediation_approved_by || 'Lead Engineer'}. Operational sign-off granted.`
+                  : report.remediation_approval_status === 'rejected'
+                  ? `Remediation rejected by ${report.remediation_approved_by || 'Lead Engineer'}. Additional manual engineering inspection requested.`
+                  : 'Review the diagnosed cause and proposed fix below before approving automated pipeline remediation.'}
+              </p>
+              {report.remediation_notes && (
+                <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-1 italic">
+                  Review notes: {report.remediation_notes}
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {!canApproveOrPromote ? (
+              <span className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-xs font-medium border border-slate-200 dark:border-slate-700">
+                <Lock className="w-3.5 h-3.5" />
+                <span>Lead Engineer / Admin required to approve</span>
+              </span>
+            ) : (
+              <>
+                {report.remediation_approval_status !== 'approved' &&
+                  report.remediation_approval_status !== 'rejected' && (
+                    <>
+                      <button
+                        onClick={() => handleRemediationAction('rejected')}
+                        disabled={approvalLoading}
+                        className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-lg border border-red-200 dark:border-red-900/50 bg-white dark:bg-slate-800 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
+                      >
+                        <XCircle className="w-3.5 h-3.5" />
+                        <span>Reject Fix</span>
+                      </button>
+                      <button
+                        onClick={() => handleRemediationAction('approved')}
+                        disabled={approvalLoading}
+                        className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer disabled:opacity-50"
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        <span>Approve Remediation</span>
+                      </button>
+                    </>
+                  )}
+
+                {report.lifecycle_status !== 'resolved' && (
+                  <button
+                    onClick={() => handleLifecycleChange('resolved')}
+                    className="inline-flex items-center space-x-1 px-2.5 py-1.5 rounded-lg border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 bg-white dark:bg-slate-800 hover:bg-emerald-50 text-xs font-semibold cursor-pointer"
+                  >
+                    <span>Mark Resolved</span>
+                  </button>
+                )}
+
+                {report.lifecycle_status !== 'escalated' && (
+                  <button
+                    onClick={() => handleLifecycleChange('escalated')}
+                    className="inline-flex items-center space-x-1 px-2.5 py-1.5 rounded-lg border border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300 bg-white dark:bg-slate-800 hover:bg-amber-50 text-xs font-semibold cursor-pointer"
+                  >
+                    <AlertTriangle className="w-3.5 h-3.5" />
+                    <span>Mark Escalated</span>
+                  </button>
+                )}
+
+                <button
+                  onClick={handleSaveRunbook}
+                  disabled={runbookSaved}
+                  className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-xs cursor-pointer disabled:opacity-60"
+                >
+                  <BookMarked className="w-3.5 h-3.5" />
+                  <span>{runbookSaved ? 'Saved to Runbooks!' : 'Save to Runbooks'}</span>
+                </button>
+              </>
+            )}
           </div>
         </div>
 
-        {report.remediation_approval_status !== 'approved' && report.remediation_approval_status !== 'rejected' && (
-          <div className="flex items-center space-x-2 shrink-0">
-            <button
-              onClick={() => handleRemediationAction('rejected')}
-              disabled={approvalLoading}
-              className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-lg border border-red-200 dark:border-red-900/50 bg-white dark:bg-slate-800 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
-            >
-              <XCircle className="w-3.5 h-3.5" />
-              <span>Reject Fix</span>
-            </button>
-            <button
-              onClick={() => handleRemediationAction('approved')}
-              disabled={approvalLoading}
-              className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer disabled:opacity-50"
-            >
-              <CheckCircle2 className="w-3.5 h-3.5" />
-              <span>Approve Remediation</span>
-            </button>
-          </div>
+        {canApproveOrPromote && (
+          <input
+            type="text"
+            value={reviewNotes}
+            onChange={(e) => setReviewNotes(e.target.value)}
+            placeholder="Optional review notes for Approve / Reject / Resolve / Escalate..."
+            className="w-full px-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-indigo-500"
+          />
         )}
       </div>
 
-      {/* Multi-Agent Collaboration Trace Docket (Week 10) */}
       <div className="p-5 rounded-xl bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-800 shadow-xs space-y-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center space-x-2">
@@ -314,7 +362,7 @@ export const InvestigationReportPage: React.FC<InvestigationReportPageProps> = (
               Multi-Agent Collaboration Trace ({report.agent_traces?.length || 3} Roles Coordinated)
             </h3>
           </div>
-          <span className="text-[11px] font-mono text-slate-400">LangGraph Supervisor Handoff</span>
+          <span className="text-[11px] font-mono text-slate-400">LangGraph State Handoff</span>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -327,11 +375,15 @@ export const InvestigationReportPage: React.FC<InvestigationReportPageProps> = (
                 <span className="text-xs font-bold text-slate-900 dark:text-white">
                   {agent.agent_role}
                 </span>
-                <span className={`text-[10px] font-mono font-bold px-1.5 py-0.5 rounded ${
-                  agent.verdict === 'APPROVED' || agent.verdict === 'TRIAGE_COMPLETE' || agent.verdict === 'AUDIT_COMPLETE'
-                    ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
-                    : 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
-                }`}>
+                <span
+                  className={`text-[10px] font-mono font-bold px-1.5 py-0.5 rounded ${
+                    agent.verdict === 'APPROVED' ||
+                    agent.verdict === 'TRIAGE_COMPLETE' ||
+                    agent.verdict === 'AUDIT_COMPLETE'
+                      ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                      : 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+                  }`}
+                >
                   {agent.verdict || 'DONE'}
                 </span>
               </div>
@@ -344,7 +396,6 @@ export const InvestigationReportPage: React.FC<InvestigationReportPageProps> = (
         </div>
       </div>
 
-      {/* Root Cause & Confidence Card */}
       <div className="p-5 rounded-xl bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-800 shadow-xs space-y-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center space-x-2">
@@ -353,13 +404,15 @@ export const InvestigationReportPage: React.FC<InvestigationReportPageProps> = (
               Diagnosed Root Cause
             </h3>
           </div>
-          <span className={`inline-flex items-center space-x-1 px-2.5 py-1 rounded text-xs font-bold uppercase ${
-            report.root_cause_confidence === 'high'
-              ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300'
-              : report.root_cause_confidence === 'medium'
-              ? 'bg-blue-100 text-blue-800 dark:bg-blue-950/70 dark:text-blue-300'
-              : 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300'
-          }`}>
+          <span
+            className={`inline-flex items-center space-x-1 px-2.5 py-1 rounded text-xs font-bold uppercase ${
+              report.root_cause_confidence === 'high'
+                ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300'
+                : report.root_cause_confidence === 'medium'
+                ? 'bg-blue-100 text-blue-800 dark:bg-blue-950/70 dark:text-blue-300'
+                : 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300'
+            }`}
+          >
             <CheckCircle2 className="w-3.5 h-3.5" />
             <span>{report.root_cause_confidence.replace('_', ' ')} Confidence</span>
           </span>
@@ -373,9 +426,7 @@ export const InvestigationReportPage: React.FC<InvestigationReportPageProps> = (
         </p>
       </div>
 
-      {/* Confirmed Findings & Fix */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {/* Confirmed Findings */}
         <div className="p-5 rounded-xl bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-800 shadow-xs space-y-3">
           <h3 className="text-sm font-semibold text-slate-900 dark:text-white flex items-center space-x-2">
             <CheckCircle2 className="w-4 h-4 text-emerald-500" />
@@ -391,7 +442,6 @@ export const InvestigationReportPage: React.FC<InvestigationReportPageProps> = (
           </ul>
         </div>
 
-        {/* Suggested Fix & Verification */}
         <div className="p-5 rounded-xl bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-800 shadow-xs space-y-3">
           <h3 className="text-sm font-semibold text-slate-900 dark:text-white flex items-center space-x-2">
             <Wrench className="w-4 h-4 text-amber-500" />
@@ -411,7 +461,6 @@ export const InvestigationReportPage: React.FC<InvestigationReportPageProps> = (
         </div>
       </div>
 
-      {/* Missing Information & Limitations (Crucial for Scenario 6) */}
       {report.missing_information && report.missing_information.length > 0 && (
         <div className="p-5 rounded-xl bg-amber-50/50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900/40 space-y-2">
           <h4 className="text-xs font-bold text-amber-800 dark:text-amber-300 uppercase tracking-wider">
@@ -425,7 +474,59 @@ export const InvestigationReportPage: React.FC<InvestigationReportPageProps> = (
         </div>
       )}
 
-      {/* Detailed Evidence Log */}
+      <div className="p-5 rounded-xl bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-800 shadow-xs space-y-4">
+        <div className="flex items-center space-x-2">
+          <MessageSquare className="w-4 h-4 text-blue-500" />
+          <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+            Engineering Triage Notes & Comments ({report.comments?.length || 0})
+          </h3>
+        </div>
+
+        <div className="space-y-2">
+          {report.comments && report.comments.length > 0 ? (
+            report.comments.map((cmt) => (
+              <div
+                key={cmt.comment_id}
+                className="p-3 rounded-lg bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700/70 text-xs space-y-1"
+              >
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center space-x-2">
+                    <span className="font-semibold text-slate-800 dark:text-slate-200">{cmt.author}</span>
+                    <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300">
+                      {cmt.role}
+                    </span>
+                  </div>
+                  <span className="text-[11px] text-slate-400">
+                    {new Date(cmt.created_at).toLocaleString()}
+                  </span>
+                </div>
+                <p className="text-slate-600 dark:text-slate-300">{cmt.comment}</p>
+              </div>
+            ))
+          ) : (
+            <p className="text-xs text-slate-400 italic">No engineering comments posted yet.</p>
+          )}
+        </div>
+
+        <form onSubmit={handlePostComment} className="flex items-center space-x-2">
+          <input
+            type="text"
+            value={commentText}
+            onChange={(e) => setCommentText(e.target.value)}
+            placeholder="Add investigation note or context for Lead Engineer..."
+            className="flex-1 px-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-blue-500"
+          />
+          <button
+            type="submit"
+            disabled={commentLoading || !commentText.trim()}
+            className="inline-flex items-center space-x-1.5 px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+          >
+            <Send className="w-3.5 h-3.5" />
+            <span>{commentLoading ? 'Saving...' : 'Post Note'}</span>
+          </button>
+        </form>
+      </div>
+
       <div className="p-5 rounded-xl bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-800 shadow-xs space-y-3">
         <h3 className="text-sm font-semibold text-slate-900 dark:text-white flex items-center space-x-2">
           <FileText className="w-4 h-4 text-purple-500" />
@@ -450,7 +551,6 @@ export const InvestigationReportPage: React.FC<InvestigationReportPageProps> = (
         </div>
       </div>
 
-      {/* Tool Call Activity Audit Log */}
       <div className="p-5 rounded-xl bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-800 shadow-xs space-y-3">
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-semibold text-slate-900 dark:text-white flex items-center space-x-2">

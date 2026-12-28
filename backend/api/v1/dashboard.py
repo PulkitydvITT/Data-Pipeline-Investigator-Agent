@@ -1,6 +1,8 @@
 from collections import Counter
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from backend.adapters.synthetic_airflow import SyntheticAirflowAdapter
+from backend.auth.dependencies import get_current_user
+from backend.auth.models import UserPublic
 from backend.schemas.dashboard import DashboardStats, CategoryMetric, RecentInvestigationSummary
 from backend.schemas.run import TaskStatus, FailureCategory
 from backend.api.v1.investigations import _load_history
@@ -20,10 +22,9 @@ CATEGORY_LABELS = {
 
 
 @router.get("/dashboard", response_model=DashboardStats)
-def get_dashboard_metrics():
+def get_dashboard_metrics(current_user: UserPublic = Depends(get_current_user)):
     runs = adapter.list_runs()
 
-    # Distinct pipelines
     dag_ids = {r.dag_id for r in runs}
     total_pipelines = len(dag_ids)
     total_runs = len(runs)
@@ -31,11 +32,9 @@ def get_dashboard_metrics():
     failed_runs = [r for r in runs if r.status == TaskStatus.FAILED]
     successful_runs = [r for r in runs if r.status == TaskStatus.SUCCESS]
 
-    # Distinct task counting
     all_tasks = [t for r in runs for t in r.tasks]
     failed_tasks = [t for t in all_tasks if t.status == TaskStatus.FAILED]
 
-    # Category distribution
     categories = [r.failure_category for r in failed_runs if r.failure_category]
     category_counts = Counter(categories)
 
@@ -51,7 +50,6 @@ def get_dashboard_metrics():
             )
         )
 
-    # Load actual dynamic investigations history, deduplicated by DAG/run
     history_records = _load_history()
     recent_investigations = []
     seen_dag_runs = set()
@@ -62,7 +60,6 @@ def get_dashboard_metrics():
             continue
         seen_dag_runs.add(dag_run_key)
 
-        # Map failure category safely
         cat = None
         for run in runs:
             if run.run_id == item.get("run_id"):
@@ -85,7 +82,6 @@ def get_dashboard_metrics():
         if len(recent_investigations) >= 6:
             break
 
-    # Distinct DAG runs that have already been investigated
     investigated_run_ids = {item.get("run_id") for item in history_records if item.get("run_id")}
     total_investigated_count = len(investigated_run_ids)
     unresolved_count = max(0, len(failed_runs) - total_investigated_count)
