@@ -168,7 +168,13 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ currentUser }) => {
                     <td className="py-2.5 px-3">
                       <button
                         onClick={() => handleStatusToggle(u)}
-                        className={`px-2.5 py-1 rounded text-[11px] font-bold cursor-pointer ${
+                        disabled={u.user_id === currentUser?.user_id}
+                        title={
+                          u.user_id === currentUser?.user_id
+                            ? 'You cannot disable your own account'
+                            : 'Toggle account status'
+                        }
+                        className={`px-2.5 py-1 rounded text-[11px] font-bold disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer ${
                           u.is_active
                             ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300'
                             : 'bg-rose-100 text-rose-800 dark:bg-rose-950/70 dark:text-rose-300'

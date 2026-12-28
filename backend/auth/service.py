@@ -212,6 +212,11 @@ class AuthService:
         raise HTTPException(status_code=404, detail=f"User '{target_user_id}' not found.")
 
     def update_status(self, target_user_id: str, is_active: bool, actor: UserPublic) -> UserPublic:
+        if target_user_id == actor.user_id and not is_active:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="You cannot disable your own account.",
+            )
         users = self._load_users()
         for u in users:
             if u.get("user_id") == target_user_id:

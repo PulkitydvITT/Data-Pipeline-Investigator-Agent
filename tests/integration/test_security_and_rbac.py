@@ -250,6 +250,15 @@ def test_runbook_promotion_and_admin_controls(tmp_path, monkeypatch):
     blocked = client.post("/api/v1/auth/login", json={"email": email, "password": "Password123"})
     assert blocked.status_code == 403
 
+    # Admin cannot disable their own account (400)
+    admin_me = client.get("/api/v1/auth/me", headers=admin_headers).json()
+    self_disable = client.patch(
+        f"/api/v1/admin/users/{admin_me['user_id']}/status",
+        json={"is_active": False},
+        headers=admin_headers,
+    )
+    assert self_disable.status_code == 400
+
 
 def test_log_sanitizer_and_edge_cases():
     """SCN-20, SCN-27, SCN-28: Secret masking, ZeroDivisionError parsing, missing script_id."""
