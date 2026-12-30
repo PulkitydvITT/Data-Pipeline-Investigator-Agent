@@ -1,7 +1,6 @@
 import sys
 from pathlib import Path
 
-# Ensure project root is in sys.path
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
@@ -10,6 +9,10 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from backend.config import settings
 from backend.api.v1.health import router as health_router
+from backend.api.v1.auth import router as auth_router
+from backend.api.v1.admin import router as admin_router
+from backend.api.v1.audit import router as audit_router
+from backend.api.v1.runbooks import router as runbooks_router
 from backend.api.v1.dashboard import router as dashboard_router
 from backend.api.v1.runs import router as runs_router
 from backend.api.v1.integrations import router as integrations_router
@@ -22,7 +25,6 @@ app = FastAPI(
     description="Backend API for AI-Powered Data Pipeline Failure Analysis (Synthetic Prototype)",
 )
 
-# CORS configuration strictly allowing local frontend
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,
@@ -31,9 +33,12 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Mount API v1 Routers
 prefix = settings.api_v1_prefix
 app.include_router(health_router, prefix=prefix)
+app.include_router(auth_router, prefix=prefix)
+app.include_router(admin_router, prefix=prefix)
+app.include_router(audit_router, prefix=prefix)
+app.include_router(runbooks_router, prefix=prefix)
 app.include_router(dashboard_router, prefix=prefix)
 app.include_router(runs_router, prefix=prefix)
 app.include_router(integrations_router, prefix=prefix)

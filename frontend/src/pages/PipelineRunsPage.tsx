@@ -7,6 +7,8 @@ import {
   Sparkles,
   RefreshCw,
   FolderOpen,
+  ChevronDown,
+  ChevronRight,
 } from 'lucide-react';
 import type { PipelineRun } from '../types';
 
@@ -25,6 +27,7 @@ export const PipelineRunsPage: React.FC<PipelineRunsPageProps> = ({
 }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'failed' | 'success'>('all');
+  const [expandedRunId, setExpandedRunId] = useState<string | null>(null);
 
   const filteredRuns = runs.filter((run) => {
     const matchesSearch =
@@ -41,7 +44,6 @@ export const PipelineRunsPage: React.FC<PipelineRunsPageProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h2 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
@@ -60,9 +62,7 @@ export const PipelineRunsPage: React.FC<PipelineRunsPageProps> = ({
         </button>
       </div>
 
-      {/* Filter and Search Bar */}
       <div className="p-4 rounded-xl bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col md:flex-row items-center justify-between gap-4">
-        {/* Search */}
         <div className="relative w-full md:w-96">
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
@@ -74,7 +74,6 @@ export const PipelineRunsPage: React.FC<PipelineRunsPageProps> = ({
           />
         </div>
 
-        {/* Status Filters */}
         <div className="flex items-center space-x-2 w-full md:w-auto">
           <Filter className="w-4 h-4 text-slate-400" />
           <span className="text-xs font-medium text-slate-500">Status:</span>
@@ -94,7 +93,6 @@ export const PipelineRunsPage: React.FC<PipelineRunsPageProps> = ({
         </div>
       </div>
 
-      {/* Runs Table */}
       <div className="rounded-xl bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden">
         {filteredRuns.length === 0 ? (
           <div className="p-12 text-center space-y-3">
@@ -124,87 +122,136 @@ export const PipelineRunsPage: React.FC<PipelineRunsPageProps> = ({
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                 {filteredRuns.map((run) => {
                   const failedTask = run.tasks.find((t) => t.status === 'failed');
+                  const isExpanded = expandedRunId === run.run_id;
                   return (
-                    <tr
-                      key={run.run_id}
-                      className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors"
-                    >
-                      <td className="py-3 px-4">
-                        {run.status === 'failed' ? (
-                          <span className="inline-flex items-center space-x-1 px-2.5 py-1 rounded text-[11px] font-semibold bg-rose-100 text-rose-800 dark:bg-rose-950/70 dark:text-rose-300">
-                            <AlertTriangle className="w-3 h-3 text-rose-500" />
-                            <span>FAILED</span>
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center space-x-1 px-2.5 py-1 rounded text-[11px] font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300">
-                            <CheckCircle2 className="w-3 h-3 text-emerald-500" />
-                            <span>SUCCESS</span>
-                          </span>
-                        )}
-                      </td>
-                      <td className="py-3 px-4">
-                        <div className="font-semibold text-slate-900 dark:text-white">
-                          {run.dag_id}
-                        </div>
-                        <div className="text-[11px] text-slate-400">{run.dag_name}</div>
-                      </td>
-                      <td className="py-3 px-4 font-mono text-slate-600 dark:text-slate-400">
-                        {run.run_id}
-                      </td>
-                      <td className="py-3 px-4">
-                        <div className="flex items-center space-x-1.5">
-                          {run.tasks.map((task) => (
-                            <span
-                              key={task.task_id}
-                              title={`${task.task_id} (${task.status})`}
-                              className={`w-2.5 h-2.5 rounded-full ${
-                                task.status === 'success'
-                                  ? 'bg-emerald-500'
-                                  : task.status === 'failed'
-                                  ? 'bg-rose-500 ring-2 ring-rose-300 dark:ring-rose-800'
-                                  : 'bg-slate-300 dark:bg-slate-600'
-                              }`}
-                            />
-                          ))}
-                          <span className="text-[11px] text-slate-400 ml-1">
-                            {run.tasks.length} task{run.tasks.length > 1 ? 's' : ''}
-                          </span>
-                        </div>
-                      </td>
-                      <td className="py-3 px-4 text-slate-500">
-                        {new Date(run.execution_date).toLocaleString()}
-                      </td>
-                      <td className="py-3 px-4 font-mono text-slate-600 dark:text-slate-400">
-                        {run.duration_seconds}s
-                      </td>
-                      <td className="py-3 px-4">
-                        {run.failure_category ? (
-                          <span className="inline-block px-2 py-0.5 rounded text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
-                            {run.failure_category}
-                          </span>
-                        ) : (
-                          <span className="text-slate-400">—</span>
-                        )}
-                      </td>
-                      <td className="py-3 px-4 text-right">
-                        {run.status === 'failed' ? (
+                    <React.Fragment key={run.run_id}>
+                      <tr className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors">
+                        <td className="py-3 px-4">
+                          <div className="flex items-center space-x-2">
+                            <button
+                              type="button"
+                              onClick={() => setExpandedRunId(isExpanded ? null : run.run_id)}
+                              className="p-0.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-400 cursor-pointer"
+                              title="Toggle task breakdown"
+                            >
+                              {isExpanded ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
+                            </button>
+                            {run.status === 'failed' ? (
+                              <span className="inline-flex items-center space-x-1 px-2.5 py-1 rounded text-[11px] font-semibold bg-rose-100 text-rose-800 dark:bg-rose-950/70 dark:text-rose-300">
+                                <AlertTriangle className="w-3 h-3 text-rose-500" />
+                                <span>FAILED</span>
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center space-x-1 px-2.5 py-1 rounded text-[11px] font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300">
+                                <CheckCircle2 className="w-3 h-3 text-emerald-500" />
+                                <span>SUCCESS</span>
+                              </span>
+                            )}
+                          </div>
+                        </td>
+                        <td className="py-3 px-4">
+                          <div className="font-semibold text-slate-900 dark:text-white">
+                            {run.dag_id}
+                          </div>
+                          <div className="text-[11px] text-slate-400">{run.dag_name}</div>
+                        </td>
+                        <td className="py-3 px-4 font-mono text-slate-600 dark:text-slate-400">
+                          {run.run_id}
+                        </td>
+                        <td className="py-3 px-4">
                           <button
-                            onClick={() => onSelectRun(run.run_id, failedTask?.task_id)}
-                            className="inline-flex items-center space-x-1 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs shadow-xs transition-colors cursor-pointer"
+                            type="button"
+                            onClick={() => setExpandedRunId(isExpanded ? null : run.run_id)}
+                            className="flex items-center space-x-1.5 cursor-pointer hover:underline"
                           >
-                            <Sparkles className="w-3 h-3" />
-                            <span>Investigate</span>
+                            {run.tasks.map((task) => (
+                              <span
+                                key={task.task_id}
+                                title={`${task.task_id} (${task.status})`}
+                                className={`w-2.5 h-2.5 rounded-full ${
+                                  task.status === 'success'
+                                    ? 'bg-emerald-500'
+                                    : task.status === 'failed'
+                                    ? 'bg-rose-500 ring-2 ring-rose-300 dark:ring-rose-800'
+                                    : 'bg-slate-300 dark:bg-slate-600'
+                                }`}
+                              />
+                            ))}
+                            <span className="text-[11px] text-slate-400 ml-1">
+                              {run.tasks.length} task{run.tasks.length > 1 ? 's' : ''}
+                            </span>
                           </button>
-                        ) : (
-                          <button
-                            onClick={() => onSelectRun(run.run_id)}
-                            className="text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 font-medium text-xs cursor-pointer"
-                          >
-                            Details
-                          </button>
-                        )}
-                      </td>
-                    </tr>
+                        </td>
+                        <td className="py-3 px-4 text-slate-500">
+                          {new Date(run.execution_date).toLocaleString()}
+                        </td>
+                        <td className="py-3 px-4 font-mono text-slate-600 dark:text-slate-400">
+                          {run.duration_seconds}s
+                        </td>
+                        <td className="py-3 px-4">
+                          {run.failure_category ? (
+                            <span className="inline-block px-2 py-0.5 rounded text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                              {run.failure_category}
+                            </span>
+                          ) : (
+                            <span className="text-slate-400">—</span>
+                          )}
+                        </td>
+                        <td className="py-3 px-4 text-right">
+                          {run.status === 'failed' ? (
+                            <button
+                              onClick={() => onSelectRun(run.run_id, failedTask?.task_id)}
+                              className="inline-flex items-center space-x-1 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs shadow-xs transition-colors cursor-pointer"
+                            >
+                              <Sparkles className="w-3 h-3" />
+                              <span>Investigate</span>
+                            </button>
+                          ) : (
+                            <button
+                              onClick={() => onSelectRun(run.run_id)}
+                              className="text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 font-medium text-xs cursor-pointer"
+                            >
+                              Details
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                      {isExpanded && (
+                        <tr className="bg-slate-50/70 dark:bg-slate-900/40">
+                          <td colSpan={8} className="px-6 py-3">
+                            <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">
+                              Task Instances for {run.run_id}
+                            </div>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                              {run.tasks.map((task) => (
+                                <div
+                                  key={task.task_id}
+                                  className="p-2.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-between"
+                                >
+                                  <div>
+                                    <div className="font-mono font-semibold text-slate-800 dark:text-slate-200">
+                                      {task.task_id}
+                                    </div>
+                                    <div className="text-[11px] text-slate-400">
+                                      Script: {task.script_id || 'N/A'} {task.error_type ? `• ${task.error_type}` : ''}
+                                    </div>
+                                  </div>
+                                  <span
+                                    className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
+                                      task.status === 'failed'
+                                        ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
+                                        : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                                    }`}
+                                  >
+                                    {task.status}
+                                  </span>
+                                </div>
+                              ))}
+                            </div>
+                          </td>
+                        </tr>
+                      )}
+                    </React.Fragment>
                   );
                 })}
               </tbody>

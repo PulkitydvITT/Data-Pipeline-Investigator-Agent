@@ -138,3 +138,20 @@
   5. **Verification & Testing**:
      - Automated test suite expanded to **23 tests**: all 23 passing (`pytest data-pipeline-investigator/tests -v`).
      - Frontend production bundle compiled cleanly with 0 TypeScript errors (`npm run build`).
+
+---
+
+## Phase 10: Auth, RBAC, Runbooks & Full Specification Alignment
+- **Date**: 2026-12-27
+- **Status**: Completed
+- **Fixes Applied**:
+  1. **Default `ENGINEER` Registration (`SCN-01`)**: Removed role dropdown from `LoginPage.tsx` and enforced `UserRole.ENGINEER` server-side in `AuthService.register()` and `RegisterRequest`.
+  2. **Strict `403 Forbidden` Path Traversal (`F-08`, `SCN-19`)**: Rejected `..` / absolute paths via `is_relative_to()` + `PermissionError` in `SyntheticAirflowAdapter` / `SyntheticCodeRepoAdapter`, and switched `/source/{script_id:path}` so encoded traversal attempts return HTTP 403.
+  3. **LLM Fence Cleanup & Pydantic Validation (`SCN-34`)**: Added `LLMSynthesisPayload` validation inside `_call_llm_synthesizer()` try/except so invalid JSON or wrong field types cleanly fall back to deterministic rules.
+  4. **LangGraph Loop Guardrail (`F-14`, `SCN-31`)**: Wired `should_continue_router` with conditional edge to `deep_investigator_agent` when incomplete and below `max_iterations`.
+  5. **HITL Review Notes, Escalate Button, Runbooks Tab & Clean Empty State**: Added optional review notes input, `Mark Escalated` button, recorded notes display, empty-state guard (removed fake fallback report), and a `Runbooks` tab inside `IncidentHistoryPage.tsx`.
+  6. **Sidebar Count & Cleanup**: Fixed sidebar badge to show `failed_tasks`; removed duplicated code in `backend/api/v1/mcp.py`.
+  7. **Healthy Run Fixtures**: Added missing log and Python stub script fixtures for the 2 healthy runs and 4 successful subtasks referenced in `fixtures/airflow/runs.json`.
+- **Verification**:
+  - Backend `pytest`: **37/37 passed** (6 eval + 13 unit + 18 integration).
+  - Frontend `npm run build` (`tsc -b && vite build`): **0 errors**.

@@ -44,3 +44,25 @@ def test_search_incidents():
     results = adapter.search_incidents("customer_analytics_daily")
     assert len(results) >= 1
     assert "customer_id" in results[0]["summary"]
+
+
+def test_all_run_fixture_files_exist():
+    """Verify every log and script referenced in runs.json (including healthy runs) exists on disk."""
+    airflow = SyntheticAirflowAdapter()
+    repo = SyntheticCodeRepoAdapter()
+    for run in airflow.list_runs():
+        for task in run.tasks:
+            log_content = airflow.get_task_logs(run.run_id, task.task_id)
+            assert "does not exist on disk" not in log_content, f"Missing log for {run.run_id}/{task.task_id}"
+            if task.script_id:
+                code = repo.get_source_code(task.script_id)
+                assert len(code.strip()) > 0
+
+
+def test_adapter_rejects_path_traversal():
+    """SCN-19: Direct adapter calls reject '../' escape attempts with PermissionError."""
+    repo = SyntheticCodeRepoAdapter()
+    with pytest.raises(PermissionError):
+        repo.get_source_code("../.env")
+    with pytest.raises(PermissionError):
+        repo.get_source_code("../../backend/config.py")

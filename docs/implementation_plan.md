@@ -13,6 +13,7 @@
 | **Phase 7** | Future Real-Data Integration Architecture | **COMPLETED** | Created comprehensive architectural guide (`docs/future_real_integration.md`) detailing `RealAirflowRestAdapter`, `RealGitHubAdapter`, permissions, and Airflow `on_failure_callback`. |
 | **Phase 8** | Enterprise Multi-Agent Architecture (Week 10) | **COMPLETED** | Transformed agent into a 3-Agent Collaborative System (`TriageAgent`, `CodeSchemaAuditorAgent`, `ReviewerCriticAgent`) with LangGraph state handoffs and Critic confidence enforcement. |
 | **Phase 9** | MCP Interface, Checkpointing & Human-in-the-Loop (Weeks 8, 9, 11) | **COMPLETED** | Implemented Model Context Protocol (MCP) server endpoints (`/api/v1/mcp/tools` & `/api/v1/mcp/call`), LangGraph `MemorySaver` thread session checkpointing, and Human-in-the-Loop remediation approval gate. |
+| **Phase 10** | Auth, RBAC, Runbooks, Audit Log & Spec Alignment | **COMPLETED** | Default `ENGINEER` registration, strict `403` path traversal, Pydantic validation for LLM JSON outputs, real LangGraph loop-guardrail edge, Escalate/Review Notes & Runbooks UI tab, healthy-run fixtures, MCP cleanup, and expanded test suite (37/37 passing). |
 
 ---
 
@@ -28,7 +29,7 @@
 - [x] Standard Model Context Protocol (MCP) discovery and execution server (Week 8).
 - [x] Human-in-the-Loop Operational Remediation Sign-Off gate (Week 11).
 - [x] Dual LLM synthesis hook (Gemini / Claude) with deterministic fallback and exit code 137 guardrail.
-- [x] Full test suite: **23/23 tests passing** (unit, API integration, multi-agent, MCP, and full 6-scenario evaluation harness).
+- [x] Full test suite: **37/37 tests passing** (unit, API/RBAC integration, multi-agent, MCP, security, and 6-scenario evaluation harness).
 - [x] React 19 + TypeScript + Vite + Tailwind CSS v4 dashboard built with zero errors (`npm run build` passed).
 - [x] Persistent **DEMO / SYNTHETIC DATA** banner visible on top navbar.
 - [x] Dark / Light theme toggle implemented with `localStorage` persistence.

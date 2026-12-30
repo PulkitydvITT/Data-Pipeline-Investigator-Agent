@@ -2,30 +2,43 @@ import { useState, useEffect } from 'react';
 import { Navbar } from './components/Navbar';
 import { Sidebar } from './components/Sidebar';
 import type { ScreenId } from './components/Sidebar';
+import { LoginPage } from './pages/LoginPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { PipelineRunsPage } from './pages/PipelineRunsPage';
 import { InvestigationWorkspacePage } from './pages/InvestigationWorkspacePage';
 import { InvestigationReportPage } from './pages/InvestigationReportPage';
 import { IncidentHistoryPage } from './pages/IncidentHistoryPage';
 import { SettingsPage } from './pages/SettingsPage';
-import type { DashboardStats, PipelineRun, InvestigationReport } from './types';
-import { fetchHealth, fetchDashboard, fetchRuns, fetchInvestigation } from './services/api';
+import type { DashboardStats, PipelineRun, InvestigationReport, UserPublic } from './types';
+import {
+  clearAuthToken,
+  fetchCurrentUser,
+  fetchDashboard,
+  fetchHealth,
+  fetchInvestigation,
+  fetchRuns,
+  getAuthToken,
+  setOnUnauthorized,
+} from './services/api';
 
 export function App() {
   const [darkMode, setDarkMode] = useState<boolean>(() => {
-    return localStorage.getItem('theme') === 'dark' ||
-      (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    return (
+      localStorage.getItem('theme') === 'dark' ||
+      (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)
+    );
   });
+  const [currentUser, setCurrentUser] = useState<UserPublic | null>(null);
+  const [authChecking, setAuthChecking] = useState<boolean>(true);
   const [currentScreen, setCurrentScreen] = useState<ScreenId>('dashboard');
   const [backendHealthy, setBackendHealthy] = useState<boolean>(false);
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [runs, setRuns] = useState<PipelineRun[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
+  const [loading, setLoading] = useState<boolean>(false);
   const [selectedRun, setSelectedRun] = useState<PipelineRun | null>(null);
   const [selectedTaskId, setSelectedTaskId] = useState<string | undefined>();
   const [currentReport, setCurrentReport] = useState<InvestigationReport | null>(null);
 
-  // Sync theme with <html> class & localStorage
   useEffect(() => {
     if (darkMode) {
       document.documentElement.classList.add('dark');
@@ -36,12 +49,28 @@ export function App() {
     }
   }, [darkMode]);
 
+  const handleLogout = () => {
+    clearAuthToken();
+    setCurrentUser(null);
+    setStats(null);
+    setRuns([]);
+    setCurrentReport(null);
+    setCurrentScreen('dashboard');
+  };
+
+  useEffect(() => {
+    setOnUnauthorized(() => {
+      setCurrentUser(null);
+      setStats(null);
+      setRuns([]);
+    });
+  }, []);
+
   const loadAllData = async () => {
     setLoading(true);
     try {
       await fetchHealth();
       setBackendHealthy(true);
-
       const [statsData, runsData] = await Promise.all([
         fetchDashboard(),
         fetchRuns(),
@@ -57,8 +86,31 @@ export function App() {
   };
 
   useEffect(() => {
-    loadAllData();
+    const initSession = async () => {
+      const token = getAuthToken();
+      if (!token) {
+        setAuthChecking(false);
+        return;
+      }
+      try {
+        const user = await fetchCurrentUser();
+        setCurrentUser(user);
+        await loadAllData();
+      } catch {
+        clearAuthToken();
+        setCurrentUser(null);
+      } finally {
+        setAuthChecking(false);
+      }
+    };
+    initSession();
   }, []);
+
+  const handleLoginSuccess = (user: UserPublic) => {
+    setCurrentUser(user);
+    setCurrentScreen('dashboard');
+    loadAllData();
+  };
 
   const handleSelectRun = (runId: string, taskId?: string) => {
     const run = runs.find((r) => r.run_id === runId) || null;
@@ -71,7 +123,6 @@ export function App() {
     if (report) {
       setCurrentReport(report);
     }
-    // Refresh stats to include the newly persisted investigation
     loadAllData();
     setCurrentScreen('report');
   };
@@ -81,26 +132,44 @@ export function App() {
       const fullReport = await fetchInvestigation(invId);
       setCurrentReport(fullReport);
     } catch {
-      // If full not found, fallback to null
     }
     setCurrentScreen('report');
   };
 
+  if (authChecking) {
+    return (
+      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex items-center justify-center text-xs text-slate-500">
+        Verifying session...
+      </div>
+    );
+  }
+
+  if (!currentUser) {
+    return (
+      <LoginPage
+        darkMode={darkMode}
+        setDarkMode={setDarkMode}
+        onLoginSuccess={handleLoginSuccess}
+      />
+    );
+  }
+
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col font-sans transition-colors duration-200">
-      {/* Top Header Navbar */}
       <Navbar
         darkMode={darkMode}
         setDarkMode={setDarkMode}
         backendHealthy={backendHealthy}
+        currentUser={currentUser}
+        onLogout={handleLogout}
       />
 
-      {/* Main Body with Sidebar + Content */}
       <div className="flex-1 flex overflow-hidden">
         <Sidebar
           currentScreen={currentScreen}
           setCurrentScreen={setCurrentScreen}
-          unresolvedCount={stats?.unresolved_incidents || 0}
+          unresolvedCount={stats?.failed_tasks || 0}
+          currentUser={currentUser}
         />
 
         <main className="flex-1 overflow-y-auto p-6 md:p-8">
@@ -134,20 +203,22 @@ export function App() {
 
           {currentScreen === 'report' && (
             <InvestigationReportPage
+              key={currentReport?.investigation_id || 'empty'}
               selectedRun={selectedRun}
               report={currentReport}
+              currentUser={currentUser}
               onBack={() => setCurrentScreen('workspace')}
             />
           )}
 
           {currentScreen === 'history' && (
             <IncidentHistoryPage
-              investigations={stats?.recent_investigations || []}
+              currentUser={currentUser}
               onOpenReport={handleOpenReportFromHistory}
             />
           )}
 
-          {currentScreen === 'settings' && <SettingsPage />}
+          {currentScreen === 'settings' && <SettingsPage currentUser={currentUser} />}
         </main>
       </div>
     </div>

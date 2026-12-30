@@ -8,6 +8,8 @@ import {
   Settings,
 } from 'lucide-react';
 
+import type { UserPublic } from '../types';
+
 export type ScreenId =
   | 'dashboard'
   | 'runs'
@@ -20,12 +22,14 @@ interface SidebarProps {
   currentScreen: ScreenId;
   setCurrentScreen: (screen: ScreenId) => void;
   unresolvedCount: number;
+  currentUser?: UserPublic | null;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
   currentScreen,
   setCurrentScreen,
   unresolvedCount,
+  currentUser,
 }) => {
   const navItems = [
     {
@@ -105,8 +109,21 @@ export const Sidebar: React.FC<SidebarProps> = ({
         })}
       </div>
 
-      {/* Footer Info Card */}
-      <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400 space-y-1">
+      <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400 space-y-1.5">
+        {currentUser && (
+          <div className="pb-1.5 border-b border-slate-200 dark:border-slate-700/60">
+            <div className="font-semibold text-slate-700 dark:text-slate-200">
+              Role: {currentUser.role}
+            </div>
+            <div className="text-[11px] text-slate-400">
+              {currentUser.role === 'ADMIN'
+                ? 'Full Access • User Mgmt • Config'
+                : currentUser.role === 'LEAD'
+                ? 'Approve Fixes • Save Runbooks'
+                : 'Investigate & Comment Only'}
+            </div>
+          </div>
+        )}
         <div className="font-semibold text-slate-700 dark:text-slate-300">Target Airflow DAGs</div>
         <div>6 Synthetic Failure Cases Ready</div>
         <div className="text-[10px] text-slate-400 dark:text-slate-500 pt-1 border-t border-slate-200 dark:border-slate-700/60">

@@ -54,7 +54,6 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* Top Banner & Refresh */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h2 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
@@ -77,9 +76,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         </button>
       </div>
 
-      {/* KPI Metric Cards */}
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
-        {/* Total Pipelines */}
         <div className="p-4 rounded-xl bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-800 shadow-xs">
           <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-medium mb-1">
             <span>Pipelines</span>
@@ -89,7 +86,6 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Distinct DAGs</p>
         </div>
 
-        {/* Total Runs */}
         <div className="p-4 rounded-xl bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-800 shadow-xs">
           <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-medium mb-1">
             <span>Total Runs</span>
@@ -101,7 +97,6 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           </p>
         </div>
 
-        {/* Failed Runs */}
         <div className="p-4 rounded-xl bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-800 shadow-xs">
           <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-medium mb-1">
             <span>Failed Runs</span>
@@ -111,7 +106,6 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Requires review</p>
         </div>
 
-        {/* Failed Tasks */}
         <div className="p-4 rounded-xl bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-800 shadow-xs">
           <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-medium mb-1">
             <span>Failed Tasks</span>
@@ -121,7 +115,6 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Task-level count</p>
         </div>
 
-        {/* Investigated */}
         <div className="p-4 rounded-xl bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-800 shadow-xs">
           <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-medium mb-1">
             <span>Investigated</span>
@@ -133,7 +126,6 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">AI reports built</p>
         </div>
 
-        {/* Unresolved */}
         <div className="p-4 rounded-xl bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-800 shadow-xs">
           <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-medium mb-1">
             <span>Unresolved</span>
@@ -146,9 +138,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         </div>
       </div>
 
-      {/* Grid: Failure Distribution + Recent Investigations */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Failure Distribution by Category */}
         <div className="lg:col-span-2 p-5 rounded-xl bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-800 shadow-xs space-y-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-2">
@@ -182,7 +172,6 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           </div>
         </div>
 
-        {/* Recent AI Investigations */}
         <div className="p-5 rounded-xl bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-800 shadow-xs space-y-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-2">
@@ -222,7 +211,6 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         </div>
       </div>
 
-      {/* Recent Pipeline Runs Table */}
       <div className="p-5 rounded-xl bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-800 shadow-xs space-y-4">
         <div className="flex items-center justify-between">
           <div>

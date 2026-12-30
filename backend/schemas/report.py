@@ -23,6 +23,21 @@ class RemediationApprovalStatus(str, Enum):
     REJECTED = "rejected"
 
 
+class IncidentLifecycleStatus(str, Enum):
+    OPEN = "open"
+    INVESTIGATED = "investigated"
+    RESOLVED = "resolved"
+    ESCALATED = "escalated"
+
+
+class CommentRecord(BaseModel):
+    comment_id: str
+    author: str
+    role: str
+    comment: str
+    created_at: str
+
+
 class EvidenceItem(BaseModel):
     source: str = Field(..., description="e.g. 'log_traceback', 'source_code', 'schema_diff'")
     excerpt: str = Field(..., description="The exact observed text or line")
@@ -75,14 +90,15 @@ class InvestigationReport(BaseModel):
     limitations: list[str] = Field(default_factory=list)
     tools_used: list[ToolCallRecord] = Field(default_factory=list)
 
-    # Multi-Agent collaboration trace (Week 10)
     agent_traces: list[AgentTraceRecord] = Field(default_factory=list)
 
-    # Human-in-the-Loop Operational Sign-Off (Week 11)
     remediation_approval_status: RemediationApprovalStatus = RemediationApprovalStatus.PENDING
     remediation_approved_by: Optional[str] = None
     remediation_approved_at: Optional[str] = None
     remediation_notes: Optional[str] = None
+
+    lifecycle_status: IncidentLifecycleStatus = IncidentLifecycleStatus.INVESTIGATED
+    comments: list[CommentRecord] = Field(default_factory=list)
 
 
 class InvestigationCreateRequest(BaseModel):
@@ -92,5 +108,21 @@ class InvestigationCreateRequest(BaseModel):
 
 class RemediationDecisionRequest(BaseModel):
     decision: RemediationApprovalStatus
-    reviewer_name: str = "Data Platform Lead"
+    reviewer_name: Optional[str] = None
     notes: Optional[str] = "Approved after operational verification."
+
+
+class CommentCreateRequest(BaseModel):
+    comment: str = Field(..., min_length=1, max_length=1000)
+
+
+class LifecycleStatusUpdateRequest(BaseModel):
+    lifecycle_status: IncidentLifecycleStatus
+    notes: Optional[str] = None
+
+
+class RunbookCreateRequest(BaseModel):
+    dag_id: str
+    failure_category: str = "general_failure"
+    summary: str = Field(..., min_length=5)
+    resolution: str = Field(..., min_length=5)

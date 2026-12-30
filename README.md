@@ -61,10 +61,20 @@ The system uses a **LangGraph Multi-Agent Collaborative System (Weeks 6, 9, 10)*
 ## 🚀 Quick Start
 
 ### 1. Prerequisites
-- Python 3.12+ (in workspace `.venv`)
+- Python 3.12+
 - Node.js v20+ / v24+ & npm
 
-### 2. Run Backend (FastAPI)
+### 2. Install Dependencies (From Scratch)
+```powershell
+# From the repository root (AI_KICK_OFF):
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r data-pipeline-investigator/requirements.txt
+npm install --prefix data-pipeline-investigator/frontend
+Copy-Item data-pipeline-investigator/.env.example data-pipeline-investigator/.env
+```
+*(Optional: add `GEMINI_API_KEY`, `ANTHROPIC_API_KEY`, or `JWT_SECRET` in `data-pipeline-investigator/.env`. Everything still works offline without keys.)*
+
+### 3. Run Backend (FastAPI)
 ```powershell
 # From AI_KICK_OFF root:
 $env:PYTHONPATH="data-pipeline-investigator"
@@ -73,12 +83,19 @@ $env:PYTHONPATH="data-pipeline-investigator"
 - API Health Check: `http://127.0.0.1:8000/api/v1/health`
 - Interactive OpenAPI Docs: `http://127.0.0.1:8000/docs`
 
-### 3. Run Frontend (React + Vite)
+### 4. Run Frontend (React + Vite)
 ```powershell
 # In another terminal:
 npm run dev --prefix data-pipeline-investigator/frontend -- --host 127.0.0.1
 ```
 - Open browser at: `http://localhost:5173`
+
+### 5. Seeded Demo Accounts (Auto-Created in `data/users.json`)
+| Role | Email | Password |
+|---|---|---|
+| `ENGINEER` | `engineer@company.com` | `Engineer@123` |
+| `LEAD` | `lead@company.com` | `Lead@123` |
+| `ADMIN` | `admin@company.com` | `Admin@123` |
 
 ---
 
@@ -90,7 +107,7 @@ Run the full automated test suite (unit tests, API integration tests, and full 6
 .\.venv\Scripts\python.exe -m pytest data-pipeline-investigator/tests -v
 ```
 
-Expected result: **23 passed in ~95s**.
+Expected result: **37 passed** (unit, API/RBAC integration, and 6-scenario evaluation harness).
 
 ---
 

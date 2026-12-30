@@ -7,29 +7,21 @@ from backend.agent.nodes import (
     code_schema_auditor_agent_node,
     reviewer_critic_agent_node,
     evaluate_evidence_node,
-    # Legacy aliases
-    fetch_telemetry_node,
-    parse_error_node,
-    fetch_source_code_node,
-    inspect_schema_node,
-    search_incidents_node,
 )
 from backend.agent.reporter import generate_structured_report
 
 
 def should_continue_router(state: InvestigationState) -> str:
-    """Conditional edge router: validates loop cap and routes to report generation."""
+    """Conditional edge router: validates loop cap and routes to report generation or further audit."""
     if state.get("is_complete", False):
         return "generate_report"
 
-    # Loop guardrail (Week 9): if max iterations reached, force report generation
     if state.get("iteration_count", 0) >= state.get("max_iterations", 5):
         return "generate_report"
 
-    return "generate_report"
+    return "deep_investigator_agent"
 
 
-# State Checkpointer instance for thread-level session persistence (Week 9)
 investigation_checkpointer = MemorySaver()
 
 
@@ -56,34 +48,31 @@ class CheckpointedAgentWrapper:
 
 
 def build_investigation_graph(with_checkpointer: bool = True):
-    """Constructs and compiles the Multi-Agent LangGraph StateGraph (Weeks 6, 9, 10)."""
+    """Constructs and compiles the Multi-Agent LangGraph StateGraph."""
     workflow = StateGraph(InvestigationState)
 
-    # Register Multi-Agent Nodes (Week 10)
     workflow.add_node("triage_agent", triage_agent_node)
     workflow.add_node("deep_investigator_agent", code_schema_auditor_agent_node)
     workflow.add_node("reviewer_critic_agent", reviewer_critic_agent_node)
     workflow.add_node("evaluate_evidence", evaluate_evidence_node)
     workflow.add_node("generate_report", generate_structured_report)
 
-    # Connect Edges: Sequential collaborative agent handoffs
     workflow.add_edge(START, "triage_agent")
     workflow.add_edge("triage_agent", "deep_investigator_agent")
     workflow.add_edge("deep_investigator_agent", "reviewer_critic_agent")
     workflow.add_edge("reviewer_critic_agent", "evaluate_evidence")
 
-    # Conditional Routing from evaluate_evidence
     workflow.add_conditional_edges(
         "evaluate_evidence",
         should_continue_router,
         {
-            "generate_report": "generate_report"
+            "generate_report": "generate_report",
+            "deep_investigator_agent": "deep_investigator_agent",
         }
     )
 
     workflow.add_edge("generate_report", END)
 
-    # Compile the graph with checkpointer
     if with_checkpointer:
         compiled = workflow.compile(checkpointer=investigation_checkpointer)
         return CheckpointedAgentWrapper(compiled)
@@ -91,5 +80,4 @@ def build_investigation_graph(with_checkpointer: bool = True):
         return workflow.compile()
 
 
-# Singleton compiled multi-agent graph instance
 investigation_agent = build_investigation_graph(with_checkpointer=True)
